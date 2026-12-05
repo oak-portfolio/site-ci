@@ -1,0 +1,14 @@
+{
+ "section-ask-chip": {
+  "iconOnly": true,
+  "reason": "Ticket 51: the staged section chip and the section starters carry the state; the greeting keeps its own pose."
+ },
+ "section-ask-show-on-page": {
+  "iconOnly": true,
+  "reason": "Ticket 356: the Show on page chip and the after-answer starters carry the state; a settled answer has no pose of its own."
+ },
+ "section-ask-paused-links": {
+  "iconOnly": true,
+  "reason": "Ticket 356: the paused banner and the page-link starters carry the state; the greeting keeps its own pose."
+ }
+}

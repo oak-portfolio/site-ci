@@ -1,0 +1,88 @@
+/* Ticket 71b: the quiet bar under an arranged answer that refines one block (OakRefineBlock), loaded with its chunk. */
+.oak-refine__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+}
+
+.oak-refine__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-ui-sm);
+}
+
+.oak-refine__trigger,
+.oak-refine__undo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-micro);
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-ui-sm);
+  cursor: pointer;
+}
+
+.oak-refine__trigger:hover,
+.oak-refine__undo:hover,
+.oak-refine__trigger[data-popup-open] {
+  color: var(--text);
+}
+
+.oak-refine__trigger:focus-visible,
+.oak-refine__undo:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.oak-refine__trigger[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* Ticket 71 flip (r71flip M1): the block a refine in flight acts on takes a faint tint ringed by a hairline, all painted outside
+   layout, so a paragraph, a bullet list or a framed rows list neither moves nor resizes. The trigger carries the label. */
+[data-oak-refine-busy] {
+  box-shadow: inset 0 0 0 100vmax var(--panel-soft), 0 0 0 var(--space-xs) var(--panel-soft);
+  outline: 1px solid var(--line);
+  outline-offset: var(--space-xs);
+}
+
+/* Ticket 71c: while a refine is in flight the trigger's loading glyph turns; reduced motion keeps it still. */
+.oak-refine__spinner {
+  animation: oak-refine-spin 900ms linear infinite;
+}
+
+@keyframes oak-refine-spin {
+  to { transform: rotate(360deg); }
+}
+
+.oak-refine__bar[data-refined] .oak-refine__note,
+.oak-refine__bar[data-refined] .oak-refine__undo {
+  animation: oak-refine-in var(--motion-quick) var(--motion-standard) both;
+}
+
+@keyframes oak-refine-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oak-refine__bar[data-refined] .oak-refine__note,
+  .oak-refine__bar[data-refined] .oak-refine__undo,
+  .oak-refine__spinner {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .oak-refine__trigger,
+  .oak-refine__undo {
+    border-color: ButtonText;
+  }
+}

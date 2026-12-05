@@ -1,0 +1,14 @@
+{
+ "what-changed-kept": {
+  "iconOnly": true,
+  "reason": "56: one quiet line with the compare icon above the answer; no pose of its own."
+ },
+ "what-changed-dropped": {
+  "iconOnly": true,
+  "reason": "56: the compare icon and the chip row carry it, the dropped block struck; no pose of its own."
+ },
+ "what-changed-added": {
+  "iconOnly": true,
+  "reason": "56: the compare icon and the chip row carry it, the added block with a plus; no pose of its own."
+ }
+}

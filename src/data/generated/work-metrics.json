@@ -1,0 +1,77 @@
+{
+  "work:agentic-brain": [
+    {
+      "label": "State",
+      "value": "Case study in progress",
+      "kind": "scope"
+    }
+  ],
+  "work:ecosmartloop": [
+    {
+      "label": "Dataset",
+      "value": "8K+ images",
+      "kind": "scope"
+    },
+    {
+      "label": "Model output",
+      "value": "4 classes",
+      "kind": "scope"
+    },
+    {
+      "label": "Context",
+      "value": "California SB 1383",
+      "kind": "context"
+    },
+    {
+      "label": "Global problem",
+      "value": "$640.3B",
+      "kind": "context"
+    },
+    {
+      "label": "California scale",
+      "value": "450K businesses",
+      "kind": "context"
+    }
+  ],
+  "work:linkedin-growth-loop": [
+    {
+      "label": "Run evaluation",
+      "value": "Target + action + health",
+      "kind": "scope"
+    },
+    {
+      "label": "Traceable reports",
+      "value": "Telegram control room",
+      "kind": "scope"
+    }
+  ],
+  "work:oakminder": [
+    {
+      "label": "Launch status",
+      "value": "App Store live",
+      "kind": "result"
+    },
+    {
+      "label": "App surface",
+      "value": "Productivity AI agent",
+      "kind": "scope"
+    },
+    {
+      "label": "Distribution surface",
+      "value": "Internal TikTok and UGC studio",
+      "kind": "scope"
+    },
+    {
+      "label": "Docs surface",
+      "value": "Docs + llms.txt + MCP",
+      "kind": "scope"
+    }
+  ],
+  "work:omnisocial": [
+    {
+      "label": "State",
+      "value": "Case study in progress",
+      "kind": "scope"
+    }
+  ]
+}
