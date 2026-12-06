@@ -1,0 +1,220 @@
+# Public mirror oak-portfolio/site-ci. The source repo keeps this file at .circleci/mirror/public/site-ci.yml and the
+# snapshot placement (.circleci/mirror/public/place.mjs) writes it here. Every push to main is one snapshot.
+# The nightly (ticket 247) is a schedule run of this same gate on the mirror's main; the ledger checkpoint reads it (gh run list --event schedule).
+# Never add pull_request_target: forks get no secrets, and every outside contributor's run waits for approval.
+# No artifact holds node_modules, dist or a bundle (Hugeicons Pro and Motion+ licences): text files only.
+name: site-ci
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+# The landing command's four commit statuses read this run, so a later push never cancels it (root note 6).
+concurrency:
+  group: site-ci-${{ github.sha }}
+  cancel-in-progress: false
+env:
+  NPM_CONFIG_USERCONFIG: ${{ github.workspace }}/.npmrc.pages
+  NO_COLOR: "1"
+  ASTRO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  site-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Install dependencies
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          MOTION_PLUS_TOKEN: ${{ secrets.MOTION_PLUS_TOKEN }}
+        run: |
+          npm install --global npm@12.2.0
+          npm ci --no-audit --no-fund
+      # test:quality drives Chromium (owner-console-shell layout checks) and shells out to rg, as the CircleCI site gate does.
+      - name: Install Chromium and ripgrep
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends ripgrep
+      - run: npm run openui:check
+      - run: npm run lint
+      - name: Quality tests (test:quality, less the public-only failures)
+        run: |
+          node .github/ci/pack.mjs files test:quality | grep -vxF -f .github/ci/public-only-failures.txt > "$RUNNER_TEMP/quality.txt"
+          echo "quality test files: $(grep -c . "$RUNNER_TEMP/quality.txt")"
+          xargs -a "$RUNNER_TEMP/quality.txt" -d '\n' node --test
+      - name: Build (check and astro build)
+        run: npm run build
+      # Ticket 400: these read the built resources; before the build they skip, so they run here on this job's dist.
+      - name: Built public-resource guards (J37, home-agent-resources)
+        run: |
+          test -f dist/llms.txt
+          OAK_DIST="$PWD/dist" node --test --test-reporter=spec tests/agent/e2e/public-contracts.test.mjs tests/quality/home-agent-resources.test.mjs
+      - name: Post-build audits
+        run: |
+          node scripts/quality/no-private-routes.mjs
+          node scripts/quality/md-twins-built.mjs
+          npm run audit:metadata
+          npm run audit:search
+          npm run audit:performance
+      # Each fails only because the path it reads is not published; ticket 246 decides each one. Kept as data.
+      - name: Known public-only failures (ticket 246, not gating)
+        if: always()
+        continue-on-error: true
+        run: |
+          code=0
+          for f in $(grep -v '^#' .github/ci/public-only-failures.txt); do node --test "$f" > /dev/null 2>&1 && echo "passes now: $f" || { echo "fails: $f"; code=1; }; done
+          for s in audit:deps audit:knowledge-runtime; do npm run -s "$s" > /dev/null 2>&1 && echo "passes now: npm run $s" || { echo "fails: npm run $s"; code=1; }; done
+          exit $code
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7]
+    env:
+      OAK_GALLERY_URL: http://127.0.0.1:4321
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Install dependencies and Chromium
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          MOTION_PLUS_TOKEN: ${{ secrets.MOTION_PLUS_TOKEN }}
+        run: |
+          npm install --global npm@12.2.0
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends ripgrep
+      # Shard 0 of the packer's 8 is design-judge, which the browser-judge job runs in parts. These shards pack the other
+      # files longest-first by .github/ci/timings.json (seconds per file from earlier runs); a file with no timing counts
+      # as the mean. Failed files rerun through retry-alone, which tells a flake from a real failure.
+      # d71-reveal is a timing test, allowed until ticket 246 quarantines it.
+      # Ticket 411: the step holds the shard plus one retry of its longest file on a 1.35x slow runner
+      # (site-ci.test.mjs computes it from timings.json). Ticket 413 split the five 24 to 28.6 min files.
+      - name: Dev server, then this shard of the browser suite
+        timeout-minutes: 37
+        run: |
+          mkdir -p ci-out
+          node .github/ci/pack.mjs shard ${{ matrix.shard }} 8 > "$RUNNER_TEMP/shard.txt"
+          npm run dev:bg
+          for i in $(seq 1 120); do curl -fsS -o /dev/null "$OAK_GALLERY_URL/__dev/oak-states" && break; sleep 2; done
+          curl -fsS -o /dev/null "$OAK_GALLERY_URL/__dev/oak-states"
+          code=0
+          xargs -a "$RUNNER_TEMP/shard.txt" -d '\n' node --test --test-concurrency=3 \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./.github/ci/timing-reporter.mjs --test-reporter-destination=ci-out/timings-${{ matrix.shard }}.json || code=$?
+          if [ "$code" != 0 ]; then
+            node -e 'const t=require("./ci-out/timings-${{ matrix.shard }}.json");console.log(Object.keys(t).filter(f=>!t[f].passed).join("\n"))' > "$RUNNER_TEMP/failed.txt"
+            echo "failed files:"; cat "$RUNNER_TEMP/failed.txt"
+            if [ ! -s "$RUNNER_TEMP/failed.txt" ]; then exit "$code"; fi
+            xargs -a "$RUNNER_TEMP/failed.txt" -d '\n' -r node scripts/quality/retry-alone.mjs --test-concurrency=3 --timing-allow=d71-reveal
+          fi
+      - name: Upload timings (text only)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shard-${{ matrix.shard }}
+          path: ci-out/*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Ticket 387: the design judge in parts. The judge took 32 to 41 min as one shard and timed out once at 52 with nothing
+  # printed. Each part judges the gallery states .github/ci/pack.mjs judge packs by timings.json's judge-states (seconds per
+  # state from earlier runs, recorded with pack.mjs record), prints a judge-state line per state and stops a state that
+  # runs past its limit by name. A part never reruns: a red judge is red at once.
+  browser-judge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    env:
+      OAK_GALLERY_URL: http://127.0.0.1:4321
+      JUDGE_FINDINGS_OUT: ${{ github.workspace }}/ci-out/judge-findings.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Install dependencies and Chromium
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          MOTION_PLUS_TOKEN: ${{ secrets.MOTION_PLUS_TOKEN }}
+        run: |
+          npm install --global npm@12.2.0
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Dev server, then the design judge on this part's states
+        timeout-minutes: 18
+        run: |
+          mkdir -p ci-out
+          states=$(node .github/ci/pack.mjs judge ${{ matrix.part }} ${{ strategy.job-total }})
+          npm run dev:bg
+          for _ in $(seq 1 120); do curl -fsS -o /dev/null "$OAK_GALLERY_URL/__dev/oak-states" && break; sleep 2; done
+          curl -fsS -o /dev/null "$OAK_GALLERY_URL/__dev/oak-states"
+          JUDGE_STATES="$states" node --test --test-reporter=spec tests/agent/premium/design-judge.test.mjs
+      - name: Upload this part's judge findings (text only)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: judge-${{ matrix.part }}
+          path: ci-out/judge-findings.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The parts' findings joined, checked against known-debt.json as one pass (unlisted and stale), and uploaded as the
+  # shard-0 artifact that docs/agents/ci.md refreshes Linux debt from. A part with no findings file fails this job by name,
+  # and the artifact is uploaded only when every part's findings are in it: a partial file would drop Linux debt rows.
+  browser-judge-merge:
+    needs: browser-judge
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: judge-*
+          path: ci-out/parts
+      - name: Join the parts' findings and check them against known debt
+        id: join
+        run: |
+          files=""; missing=""
+          for p in 0 1 2 3; do
+            f="ci-out/parts/judge-$p/judge-findings.json"
+            if [ -s "$f" ]; then files="$files${files:+,}$f"; else missing="$missing judge-$p"; fi
+          done
+          if [ -n "$missing" ]; then echo "no judge findings from:$missing"; exit 1; fi
+          node -e 'const fs=require("fs");fs.writeFileSync("ci-out/judge-findings.json",JSON.stringify(process.argv[1].split(",").flatMap(f=>JSON.parse(fs.readFileSync(f,"utf8")))))' "$files"
+          echo "joined=true" >> "$GITHUB_OUTPUT"
+          JUDGE_SLICE_FINDINGS="$files" node --test --test-reporter=spec tests/agent/premium/judge-merge.test.mjs
+      - name: Upload the joined judge findings (text only)
+        if: ${{ !cancelled() && steps.join.outputs.joined == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shard-0
+          path: ci-out/judge-findings.json
+          retention-days: 14

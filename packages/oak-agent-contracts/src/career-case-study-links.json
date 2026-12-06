@@ -1,0 +1,12 @@
+{
+  "note": "Oak approved the SFBU row on 2026-12-04 (Q19); HyperSkalers gets no link. Nothing reads a row until its approved flag is true.",
+  "links": [
+    {
+      "entry": "experience:sanfranciscobayuniversity",
+      "caseStudy": "work:ecosmartloop",
+      "sentence": "Completed an M.S. in Computer Science while working part-time on student support and contributing to EcoSmartLoop, a team-built AI waste-sorting capstone.",
+      "source": "src/data/careerTimeline.ts",
+      "approved": true
+    }
+  ]
+}

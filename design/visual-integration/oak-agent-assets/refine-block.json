@@ -1,0 +1,30 @@
+{
+ "refine-block-before": {
+  "iconOnly": true,
+  "reason": "Ticket 71b: one block refined in place, its quiet note and Undo carry the state; no pose of its own."
+ },
+ "refine-block-shorter": {
+  "iconOnly": true,
+  "reason": "Ticket 71b: one block refined in place, its quiet note and Undo carry the state; no pose of its own."
+ },
+ "refine-block-undo": {
+  "iconOnly": true,
+  "reason": "Ticket 71b: one block refined in place, its quiet note and Undo carry the state; no pose of its own."
+ },
+ "refine-block-refused": {
+  "iconOnly": true,
+  "reason": "Ticket 71b: one block refined in place, its quiet note and Undo carry the state; no pose of its own."
+ },
+ "refine-block-busy": {
+  "iconOnly": true,
+  "reason": "Ticket 71c: one block refine in flight, the trigger's loading glyph and Shortening line carry the state; no pose of its own."
+ },
+ "refine-block-busy-points": {
+  "iconOnly": true,
+  "reason": "Ticket 71 flip: one Points list refine in flight, the in-place tint and the Shortening trigger carry the state; no pose of its own."
+ },
+ "refine-block-limited": {
+  "iconOnly": true,
+  "reason": "Ticket 71 flip: the refine limit line under the unchanged block carries the state; no pose of its own."
+ }
+}

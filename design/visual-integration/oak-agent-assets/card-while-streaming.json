@@ -1,0 +1,6 @@
+{
+ "card-while-streaming": {
+  "iconOnly": true,
+  "reason": "Ticket 403: the streaming answer and its ghosts carry the state; the Contact card waits for the turn to settle, so no pose of its own."
+ }
+}
